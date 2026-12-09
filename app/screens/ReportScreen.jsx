@@ -1,170 +1,142 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+// Presentation Layer: File Incident Report Screen (Assigned: Richmarie Porras)
+// Demonstrates: local useState form state, useEffect watching Redux submitSuccess, Saga dispatch.
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useSelector, useDispatch } from 'react-redux';
 import CategoryPicker from '../components/CategoryPicker';
 import { validateReport } from '../utils/validation';
-import { saveReport } from '../services/storage';
-import { requestLocationPermission } from '../services/deviceFeatures';
+import { takePhotoEvidence } from '../services/deviceFeatures';
+import {
+  createIncidentRequest,
+  resetSubmitStatus,
+  clearIncidentError,
+} from '../redux/incidentActions';
+import { COLORS } from '../theme';
 
-// ==========================================
-// Presentation Layer: Incident Report Form Screen (Final Sprint)
-// Course: IT3R10 • Group 1 (Campus Safety Incident Reporter)
-// Assigned Member: Richmarie Porras
-// Demonstrates: Presentation Layer -> Business Layer -> Data Layer Architecture
-// Features: Dynamic Location Input, Live GPS Tagging, and Photo Evidence Capture
-// Palette: Slate Blue (#415A77) & Soft Slate (#778DA9)
-// ==========================================
-export default function ReportScreen({ onNavigate }) {
+export default function ReportScreen({ onNavigate, gpsData }) {
+  const dispatch = useDispatch();
+  const { submitting, submitSuccess, error } = useSelector((state) => state);
+
   const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('Hazard');
   const [locationName, setLocationName] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Hazard');
   const [imageUri, setImageUri] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [localError, setLocalError] = useState('');
 
-  // 1. Photo Capture & Evidence Attachment Handler
-  const handleCapturePhoto = async () => {
-    try {
-      const cameraPerm = await ImagePicker.requestCameraPermissionsAsync();
+  useEffect(() => {
+    if (submitSuccess) {
+      setTitle('');
+      setCategory('Hazard');
+      setLocationName('');
+      setDescription('');
+      setImageUri(null);
+      setLocalError('');
+      dispatch(resetSubmitStatus());
+      Alert.alert('Report submitted', 'Your incident has been saved to Supabase.');
+      if (onNavigate) onNavigate('history');
+    }
+  }, [submitSuccess, dispatch, onNavigate]);
 
-      if (cameraPerm.status === 'granted') {
-        const result = await ImagePicker.launchCameraAsync({
-          allowsEditing: true,
-          aspect: [4, 3],
-          quality: 0.7,
-        });
-
-        if (!result.canceled && result.assets && result.assets.length > 0) {
-          setImageUri(result.assets[0].uri);
-          return;
-        }
-      }
-
-      // Fallback: Launch gallery/file picker
-      const galleryResult = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.7,
-      });
-
-      if (!galleryResult.canceled && galleryResult.assets && galleryResult.assets.length > 0) {
-        setImageUri(galleryResult.assets[0].uri);
-      }
-    } catch (error) {
-      Alert.alert('Camera Notice', 'Unable to access device camera. Please select an image.');
+  const handleAttachPhoto = async () => {
+    const result = await takePhotoEvidence();
+    if (result.success && result.uri) {
+      setImageUri(result.uri);
+    } else if (result.error) {
+      Alert.alert('Photo notice', result.error);
     }
   };
 
-  // 2. Form Submission Handler (Architecture: Presentation -> Business -> Data)
-  const handleSubmit = async () => {
-    // Step A: Business Layer Validation (Junrey's validation)
-    const validation = validateReport({ title, category, description });
-    if (!validation.isValid) {
-      Alert.alert('Validation Error', validation.error);
+  const handleSubmit = () => {
+    setLocalError('');
+    dispatch(clearIncidentError());
+
+    const check = validateReport({
+      title,
+      category,
+      location: locationName,
+      description,
+    });
+
+    if (!check.isValid) {
+      setLocalError(check.error);
       return;
     }
 
-    try {
-      setIsSubmitting(true);
-
-      // Fetch Real Live Device GPS Coordinates (Arwin's GPS Service)
-      const gpsResult = await requestLocationPermission();
-      const coordsString =
-        gpsResult.granted && gpsResult.coords
-          ? `(${gpsResult.coords.latitude}° N, ${gpsResult.coords.longitude}° E)`
-          : '';
-
-      const finalLocation = locationName.trim()
-        ? `${locationName.trim()} ${coordsString}`.trim()
-        : coordsString
-        ? `Live Location ${coordsString}`
-        : 'Campus Grounds';
-
-      // Step B: Data Layer Storage (Junrey's AsyncStorage)
-      const newReportData = {
+    dispatch(
+      createIncidentRequest({
         title,
         category,
+        location: locationName,
         description,
-        location: finalLocation,
-        imageUri: imageUri,
-        coords: gpsResult.coords || null,
-      };
-
-      const result = await saveReport(newReportData);
-
-      if (result.success) {
-        Alert.alert(
-          'Report Submitted',
-          `Your incident report has been saved with location: ${finalLocation}`,
-          [
-            {
-              text: 'View in History',
-              onPress: () => {
-                // Reset form fields
-                setTitle('');
-                setLocationName('');
-                setDescription('');
-                setImageUri(null);
-                setCategory('Hazard');
-                if (onNavigate) onNavigate('history');
-              },
-            },
-          ]
-        );
-      } else {
-        Alert.alert('Storage Error', 'Could not save incident report. Please try again.');
-      }
-    } catch (error) {
-      Alert.alert('Submission Error', error.message || 'Something went wrong.');
-    } finally {
-      setIsSubmitting(false);
-    }
+        latitude: gpsData?.latitude || null,
+        longitude: gpsData?.longitude || null,
+        localPhotoUri: imageUri,
+      })
+    );
   };
 
-  return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.screenTitle}>FILE INCIDENT REPORT</Text>
-      <Text style={styles.screenSubtitle}>Submit campus safety details for rapid responder dispatch.</Text>
+  const displayError = localError || error;
 
-      {/* Incident Title Input */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>INCIDENT TITLE</Text>
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={styles.heading}>New incident report</Text>
+      <Text style={styles.subheading}>
+        Saved directly to Supabase with your current GPS coordinates.
+      </Text>
+
+      {displayError ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>{displayError}</Text>
+        </View>
+      ) : null}
+
+      <CategoryPicker selectedCategory={category} onSelectCategory={setCategory} />
+
+      <View style={styles.group}>
+        <Text style={styles.label}>Incident title</Text>
         <TextInput
-          style={styles.textInput}
-          placeholder="e.g. Broken Water Pipe near Canteen"
-          placeholderTextColor="#94A3B8"
+          style={styles.input}
+          placeholder="e.g. Broken streetlight near Gate 2"
+          placeholderTextColor={COLORS.textMuted}
           value={title}
           onChangeText={setTitle}
         />
       </View>
 
-      {/* CategoryPicker Reusable Component */}
-      <CategoryPicker
-        selectedCategory={category}
-        onSelectCategory={setCategory}
-      />
-
-      {/* Location / Campus Zone Input */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>LOCATION / CAMPUS ZONE</Text>
+      <View style={styles.group}>
+        <Text style={styles.label}>Campus location</Text>
         <TextInput
-          style={styles.textInput}
-          placeholder="e.g. Campus Canteen, 2nd Floor IT Building, Library"
-          placeholderTextColor="#94A3B8"
+          style={styles.input}
+          placeholder="e.g. Science Building · 2nd Floor"
+          placeholderTextColor={COLORS.textMuted}
           value={locationName}
           onChangeText={setLocationName}
         />
-        <Text style={styles.helperText}>Live GPS coordinates will be automatically tagged upon submission.</Text>
       </View>
 
-      {/* Incident Description Input */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>INCIDENT DESCRIPTION</Text>
+      <View style={styles.group}>
+        <Text style={styles.label}>Description</Text>
         <TextInput
-          style={[styles.textInput, styles.textArea]}
-          placeholder="Describe the incident details, hazard severity, or exact spot..."
-          placeholderTextColor="#94A3B8"
+          style={[styles.input, styles.textArea]}
+          placeholder="Briefly describe what happened or what needs repair..."
+          placeholderTextColor={COLORS.textMuted}
           value={description}
           onChangeText={setDescription}
           multiline
@@ -172,150 +144,96 @@ export default function ReportScreen({ onNavigate }) {
         />
       </View>
 
-      {/* Evidence Photo Attachment & Photo Preview Container */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>PHOTO EVIDENCE</Text>
+      <View style={styles.group}>
+        <Text style={styles.label}>Photo evidence (optional)</Text>
         {imageUri ? (
-          <View style={styles.previewContainer}>
+          <View style={styles.previewBox}>
             <Image source={{ uri: imageUri }} style={styles.previewImage} resizeMode="cover" />
-            <TouchableOpacity
-              style={styles.removePhotoButton}
-              onPress={() => setImageUri(null)}
-            >
-              <Text style={styles.removePhotoText}>Remove Photo Evidence</Text>
+            <TouchableOpacity style={styles.removeBtn} onPress={() => setImageUri(null)}>
+              <Text style={styles.removeBtnText}>Remove photo</Text>
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity style={styles.photoBox} onPress={handleCapturePhoto}>
-            <Text style={styles.photoBoxTitle}>Capture / Attach Photo Evidence</Text>
-            <Text style={styles.photoBoxSubtitle}>Tap to take a picture with camera or upload image</Text>
+          <TouchableOpacity style={styles.photoPicker} onPress={handleAttachPhoto}>
+            <Feather name="camera" size={18} color={COLORS.primary} />
+            <Text style={styles.photoPickerText}>Attach camera or gallery photo</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Submit Button */}
       <TouchableOpacity
-        style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
+        style={[styles.submitBtn, submitting && styles.disabled]}
         onPress={handleSubmit}
-        disabled={isSubmitting}
+        disabled={submitting}
+        activeOpacity={0.85}
       >
-        <Text style={styles.submitText}>
-          {isSubmitting ? 'Submitting Report...' : 'Submit Incident Report'}
-        </Text>
+        {submitting ? (
+          <ActivityIndicator size="small" color={COLORS.white} />
+        ) : (
+          <Text style={styles.submitBtnText}>Submit report</Text>
+        )}
       </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 14,
-  },
-  screenTitle: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#415A77',
-    letterSpacing: 0.5,
-  },
-  screenSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    marginBottom: 14,
-    marginTop: 2,
-  },
-  inputGroup: {
-    marginBottom: 12,
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#415A77',
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  textInput: {
+  container: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32 },
+  heading: { fontSize: 17, fontWeight: '700', color: COLORS.text },
+  subheading: { fontSize: 12, color: COLORS.textMuted, marginTop: 2, marginBottom: 16 },
+  errorBox: { backgroundColor: COLORS.dangerSoft, borderRadius: 12, padding: 12, marginBottom: 14 },
+  errorText: { color: COLORS.danger, fontSize: 12 },
+  group: { marginBottom: 14 },
+  label: { fontSize: 13, fontWeight: '600', color: COLORS.text, marginBottom: 6 },
+  input: {
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#D5DFE9',
-    borderRadius: 8,
-    padding: 10,
-    fontSize: 13,
-    backgroundColor: '#FFFFFF',
-    color: '#1E293B',
+    borderColor: COLORS.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: COLORS.text,
   },
-  helperText: {
-    fontSize: 10,
-    color: '#778DA9',
-    marginTop: 4,
-    fontStyle: 'italic',
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
-  },
-  photoBox: {
-    borderWidth: 1,
-    borderColor: '#BAC7D5',
-    borderStyle: 'dashed',
-    borderRadius: 8,
-    padding: 16,
+  textArea: { minHeight: 88, textAlignVertical: 'top' },
+  photoPicker: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF3F6',
-  },
-  photoBoxTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#415A77',
-  },
-  photoBoxSubtitle: {
-    fontSize: 10,
-    color: '#778DA9',
-    marginTop: 2,
-  },
-  previewContainer: {
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#BAC7D5',
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
+    borderStyle: 'dashed',
+    borderColor: COLORS.borderStrong,
+    borderRadius: 12,
+    paddingVertical: 14,
+  },
+  photoPickerText: { fontSize: 13, fontWeight: '600', color: COLORS.primary },
+  previewBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     padding: 8,
     alignItems: 'center',
   },
-  previewImage: {
-    width: '100%',
-    height: 180,
-    borderRadius: 6,
-  },
-  removePhotoButton: {
+  previewImage: { width: '100%', height: 170, borderRadius: 10 },
+  removeBtn: {
     marginTop: 8,
-    paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: '#FEF2F2',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-  },
-  removePhotoText: {
-    color: '#DC2626',
-    fontSize: 11,
-    fontWeight: 'bold',
-  },
-  submitButton: {
-    backgroundColor: '#415A77',
-    paddingVertical: 12,
+    paddingVertical: 6,
     borderRadius: 8,
+    backgroundColor: COLORS.dangerSoft,
+  },
+  removeBtnText: { color: COLORS.danger, fontSize: 12, fontWeight: '600' },
+  submitBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
+    paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 30,
+    marginTop: 6,
   },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  submitText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
+  submitBtnText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
+  disabled: { opacity: 0.65 },
 });
