@@ -1,200 +1,223 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, SafeAreaView, TouchableOpacity, Text, StatusBar } from 'react-native';
-import { registerRootComponent } from 'expo';
+// Main Application Shell — Campus Safety & Incident Reporter (Final PIT v2)
+// IT3R10 · Group 1 · Theme: Safety Pine (#1F4E46)
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  StyleSheet,
+  View,
+  SafeAreaView,
+  TouchableOpacity,
+  Text,
+  StatusBar,
+  Platform,
+} from 'react-native';
+import { Provider, useDispatch, useSelector } from 'react-redux';
+import { Feather } from '@expo/vector-icons';
 
+import store from './app/redux/store';
+import { fetchIncidentsRequest } from './app/redux/incidentActions';
 import HomeScreen from './app/screens/HomeScreen';
 import ReportScreen from './app/screens/ReportScreen';
 import HistoryScreen from './app/screens/HistoryScreen';
 import LocationBadge from './app/components/LocationBadge';
 import { requestLocationPermission } from './app/services/deviceFeatures';
+import { COLORS } from './app/theme';
 
-// ==========================================
-// Main Application Gateway (Root Component)
-// Project: Campus Safety & Incident Reporter
-// Course / Section: IT3R10 • Group 1
-// Theme Palette: Slate Steel Blue (#415A77) & Soft Slate (#778DA9)
-// ==========================================
-export default function App() {
+function MainShell() {
+  const dispatch = useDispatch();
+  const loading = useSelector((state) => state.loading);
+
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [historyCategory, setHistoryCategory] = useState('All');
   const [gpsData, setGpsData] = useState({
     latitude: null,
     longitude: null,
     status: 'loading',
-    errorMsg: null,
   });
 
-  // Fetch Live Satellite Coordinates on Launch
-  useEffect(() => {
-    async function fetchLiveCoords() {
-      const result = await requestLocationPermission();
-      if (result.granted && result.coords) {
-        setGpsData({
-          latitude: result.coords.latitude,
-          longitude: result.coords.longitude,
-          status: 'granted',
-          errorMsg: null,
-        });
-      } else {
-        setGpsData({
-          latitude: null,
-          longitude: null,
-          status: 'denied',
-          errorMsg: result.error || 'GPS Permission Denied',
-        });
-      }
+  const refreshGps = useCallback(async () => {
+    setGpsData((prev) => ({ ...prev, status: 'loading' }));
+    const result = await requestLocationPermission();
+    if (result.granted && result.coords) {
+      setGpsData({
+        latitude: result.coords.latitude,
+        longitude: result.coords.longitude,
+        status: 'granted',
+      });
+    } else {
+      setGpsData({
+        latitude: null,
+        longitude: null,
+        status: 'denied',
+      });
     }
-    fetchLiveCoords();
   }, []);
+
+  useEffect(() => {
+    refreshGps();
+  }, [refreshGps]);
+
+  const handleJumpToCategory = (category) => {
+    setHistoryCategory(category);
+    setActiveTab('history');
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#415A77" />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
 
-      {/* Top Header Bar */}
+      {/* Safety Pine Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>CAMPUS SAFETY</Text>
-          <Text style={styles.headerSubtitle}>GROUP 1 • IT3R10</Text>
+        <View style={styles.headerTop}>
+          <View>
+            <Text style={styles.headerTitle}>Campus Safety</Text>
+            <Text style={styles.headerSubtitle}>IT3R10 · Group 1 Incident Desk</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.syncButton}
+            onPress={() => dispatch(fetchIncidentsRequest())}
+            activeOpacity={0.8}
+          >
+            <Feather name="refresh-cw" size={13} color={COLORS.white} />
+            <Text style={styles.syncText}>{loading ? 'Syncing...' : 'Synced'}</Text>
+          </TouchableOpacity>
         </View>
-        <View style={styles.statusBadge}>
-          <View style={styles.statusDot} />
-          <Text style={styles.statusText}>Active</Text>
-        </View>
-      </View>
 
-      {/* Top GPS Location Badge (Passing Live Coordinates to Arwin's Component) */}
-      <View style={styles.topBadgeContainer}>
         <LocationBadge
           latitude={gpsData.latitude}
           longitude={gpsData.longitude}
           status={gpsData.status}
-          errorMsg={gpsData.errorMsg}
+          onRefreshGps={refreshGps}
         />
       </View>
 
-      {/* Screen Area */}
+      {/* Active Screen */}
       <View style={styles.screenArea}>
-        {activeTab === 'dashboard' && <HomeScreen onNavigate={setActiveTab} />}
-        {activeTab === 'report' && <ReportScreen onNavigate={setActiveTab} />}
-        {activeTab === 'history' && <HistoryScreen />}
+        {activeTab === 'dashboard' && (
+          <HomeScreen
+            onNavigate={(tab) => {
+              if (tab === 'history') setHistoryCategory('All');
+              setActiveTab(tab);
+            }}
+            onJumpToCategory={handleJumpToCategory}
+          />
+        )}
+        {activeTab === 'report' && (
+          <ReportScreen onNavigate={setActiveTab} gpsData={gpsData} />
+        )}
+        {activeTab === 'history' && <HistoryScreen initialCategory={historyCategory} />}
       </View>
 
-      {/* Bottom Navigation Bar */}
+      {/* Bottom Navigation */}
       <View style={styles.navBar}>
-        <TouchableOpacity
-          style={[styles.navButton, activeTab === 'dashboard' && styles.activeNav]}
-          onPress={() => setActiveTab('dashboard')}
-        >
-          <Text style={[styles.navText, activeTab === 'dashboard' && styles.activeNavText]}>
-            Dashboard
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.navButton, activeTab === 'report' && styles.activeNav]}
-          onPress={() => setActiveTab('report')}
-        >
-          <Text style={[styles.navText, activeTab === 'report' && styles.activeNavText]}>
-            File Report
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.navButton, activeTab === 'history' && styles.activeNav]}
-          onPress={() => setActiveTab('history')}
-        >
-          <Text style={[styles.navText, activeTab === 'history' && styles.activeNavText]}>
-            Report History
-          </Text>
-        </TouchableOpacity>
+        {[
+          { key: 'dashboard', label: 'Dashboard', icon: 'grid' },
+          { key: 'report', label: 'File report', icon: 'plus-circle' },
+          { key: 'history', label: 'History', icon: 'clock' },
+        ].map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.navItem, active && styles.navItemActive]}
+              onPress={() => {
+                if (tab.key === 'history') setHistoryCategory('All');
+                setActiveTab(tab.key);
+              }}
+            >
+              <Feather
+                name={tab.icon}
+                size={18}
+                color={active ? COLORS.primary : COLORS.textMuted}
+              />
+              <Text style={[styles.navLabel, active && styles.navLabelActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <Provider store={store}>
+      <MainShell />
+    </Provider>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: COLORS.bg,
   },
   header: {
-    backgroundColor: '#415A77',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 16) + 10 : 14,
+    paddingBottom: 14,
+  },
+  headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   headerTitle: {
-    color: '#E0E1DD',
-    fontSize: 14,
-    fontWeight: 'bold',
-    letterSpacing: 1.5,
+    color: COLORS.white,
+    fontSize: 19,
+    fontWeight: '700',
   },
   headerSubtitle: {
-    color: '#BAC7D5',
-    fontSize: 11,
-    letterSpacing: 0.5,
+    color: COLORS.white,
+    opacity: 0.8,
+    fontSize: 12,
     marginTop: 2,
   },
-  statusBadge: {
+  syncButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2F4257',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#526F8F',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-    marginRight: 6,
-  },
-  statusText: {
-    color: '#E0E1DD',
-    fontSize: 11,
+  syncText: {
+    color: COLORS.white,
+    fontSize: 12,
     fontWeight: '600',
-  },
-  topBadgeContainer: {
-    paddingHorizontal: 14,
-    paddingTop: 8,
   },
   screenArea: {
     flex: 1,
   },
   navBar: {
     flexDirection: 'row',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
-    borderColor: '#D5DFE9',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    justifyContent: 'space-around',
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
   },
-  navButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 12,
+    gap: 3,
   },
-  activeNav: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#415A77',
+  navItemActive: {
+    backgroundColor: COLORS.primarySoft,
   },
-  navText: {
+  navLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#778DA9',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    color: COLORS.textMuted,
   },
-  activeNavText: {
-    color: '#415A77',
-    fontWeight: 'bold',
+  navLabelActive: {
+    color: COLORS.primary,
   },
 });
-
-registerRootComponent(App);

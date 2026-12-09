@@ -1,113 +1,119 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+// Presentation Layer: Dashboard Screen (Assigned: Kirklan Caberte)
+// Demonstrates: useSelector, useDispatch, useEffect (initial Supabase fetch), pull-to-refresh.
+import React, { useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { useSelector, useDispatch } from 'react-redux';
 import IncidentCard from '../components/IncidentCard';
-import { getReports } from '../services/storage';
+import { fetchIncidentsRequest } from '../redux/incidentActions';
+import { COLORS, CATEGORIES } from '../theme';
 
-// ==========================================
-// Presentation Layer: Dashboard Screen (Final Sprint)
-// Course: IT3R10 • Group 1 (Campus Safety Incident Reporter)
-// Assigned Member: Kirklan Caberte
-// Demonstrates: Live Local Storage Data Hydration & 4-Category Telemetry
-// Palette: Slate Blue (#415A77) & Soft Slate (#778DA9)
-// ==========================================
-export default function HomeScreen({ onNavigate }) {
-  const [reports, setReports] = useState([]);
-  const [refreshing, setRefreshing] = useState(false);
+export default function HomeScreen({ onNavigate, onJumpToCategory }) {
+  const dispatch = useDispatch();
+  const { items, loading, error } = useSelector((state) => state);
 
-  const loadData = async () => {
-    try {
-      const data = await getReports();
-      setReports(data || []);
-    } catch (e) {
-      console.error('Failed to load incident reports:', e);
-    }
-  };
-
+  // Side effect: hydrate incidents from Supabase via Redux-Saga on mount
   useEffect(() => {
-    loadData();
-  }, []);
+    if (items.length === 0) {
+      dispatch(fetchIncidentsRequest());
+    }
+  }, [dispatch]);
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await loadData();
-    setRefreshing(false);
-  };
-
-  // Live Counts for All 4 Incident Categories
-  const totalReports = reports.length;
-  const hazardCount = reports.filter((r) => r.category === 'Hazard').length;
-  const facilityCount = reports.filter((r) => r.category === 'Facility').length;
-  const securityCount = reports.filter((r) => r.category === 'Security').length;
-  const medicalCount = reports.filter((r) => r.category === 'Medical').length;
+  const openCount = items.filter((item) => item.status === 'Open').length;
 
   return (
     <ScrollView
       style={styles.container}
+      contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={loading}
+          onRefresh={() => dispatch(fetchIncidentsRequest())}
+          tintColor={COLORS.primary}
+        />
+      }
     >
-      {/* Welcome Banner (Option 2: Clean & Direct) */}
-      <View style={styles.welcomeBanner}>
-        <Text style={styles.welcomeTitle}>INCIDENT CATEGORIES</Text>
-        <Text style={styles.welcomeSubtitle}>Total Reports Logged: {totalReports}</Text>
-      </View>
-
-      {/* 4-Category Metrics Grid (Hazard, Facility, Security, Medical) */}
-      <View style={styles.statsGrid}>
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#DC2626' }]}>{hazardCount}</Text>
-          <Text style={styles.statLabel}>HAZARD</Text>
+      {error ? (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorText}>{error}</Text>
         </View>
+      ) : null}
 
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#415A77' }]}>{facilityCount}</Text>
-          <Text style={styles.statLabel}>FACILITY</Text>
+      {/* Primary Action Card */}
+      <View style={styles.ctaCard}>
+        <View style={styles.ctaCopy}>
+          <Text style={styles.ctaTitle}>Spot a campus hazard?</Text>
+          <Text style={styles.ctaSubtitle}>
+            {openCount} open report{openCount === 1 ? '' : 's'} right now
+          </Text>
         </View>
-
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#2F4257' }]}>{securityCount}</Text>
-          <Text style={styles.statLabel}>SECURITY</Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#059669' }]}>{medicalCount}</Text>
-          <Text style={styles.statLabel}>MEDICAL</Text>
-        </View>
-      </View>
-
-      {/* Quick Action Banner */}
-      <TouchableOpacity
-        style={styles.actionBanner}
-        onPress={() => onNavigate && onNavigate('report')}
-      >
-        <View style={styles.actionTextContainer}>
-          <Text style={styles.actionTitle}>File Campus Incident Report</Text>
-          <Text style={styles.actionSubtitle}>Attach GPS location & camera photo evidence</Text>
-        </View>
-        <View style={styles.actionButtonBadge}>
-          <Text style={styles.actionBadgeText}>REPORT</Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Recent Incident Reports Feed */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>RECENT INCIDENT REPORTS</Text>
-        <TouchableOpacity onPress={() => onNavigate && onNavigate('history')}>
-          <Text style={styles.seeAllText}>VIEW ALL ({totalReports})</Text>
+        <TouchableOpacity
+          style={styles.ctaButton}
+          onPress={() => onNavigate && onNavigate('report')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.ctaButtonText}>File report</Text>
         </TouchableOpacity>
       </View>
 
-      {reports.slice(0, 3).map((item) => (
-        <IncidentCard
-          key={item.id}
-          title={item.title}
-          category={item.category}
-          location={item.location}
-          date={item.date}
-          description={item.description}
-          imageUri={item.imageUri}
-        />
-      ))}
+      {/* 4-Category Summary (Unified Soft Pine pills) */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Overview</Text>
+        <Text style={styles.sectionMeta}>{items.length} total logged</Text>
+      </View>
+
+      <View style={styles.grid}>
+        {CATEGORIES.map((category) => {
+          const count = items.filter((item) => item.category === category).length;
+          return (
+            <TouchableOpacity
+              key={category}
+              style={styles.statCard}
+              onPress={() => onJumpToCategory && onJumpToCategory(category)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.statLabel}>{category}</Text>
+              <View style={styles.statPill}>
+                <Text style={styles.statCount}>{count}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* Recent Reports */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Recent reports</Text>
+        <TouchableOpacity onPress={() => onNavigate && onNavigate('history')}>
+          <Text style={styles.linkText}>View all</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading && items.length === 0 ? (
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="small" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading campus incidents...</Text>
+        </View>
+      ) : items.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyTitle}>No incidents logged yet</Text>
+          <Text style={styles.emptySubtitle}>
+            Tap "File report" above to submit the first campus safety incident.
+          </Text>
+        </View>
+      ) : (
+        items.slice(0, 3).map((incident) => (
+          <IncidentCard key={incident.id} incident={incident} interactive={false} />
+        ))
+      )}
     </ScrollView>
   );
 }
@@ -115,102 +121,136 @@ export default function HomeScreen({ onNavigate }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 14,
   },
-  welcomeBanner: {
-    marginBottom: 12,
+  content: {
+    padding: 16,
+    paddingBottom: 28,
   },
-  welcomeTitle: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#415A77',
-    letterSpacing: 0.5,
-  },
-  welcomeSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 6,
+  errorBanner: {
+    backgroundColor: COLORS.dangerSoft,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 14,
   },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D5DFE9',
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    lineHeight: 17,
   },
-  statNumber: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#415A77',
-  },
-  statLabel: {
-    fontSize: 8.5,
-    fontWeight: '700',
-    color: '#778DA9',
-    marginTop: 2,
-    letterSpacing: 0.5,
-  },
-  actionBanner: {
-    backgroundColor: '#415A77',
-    borderRadius: 10,
-    padding: 14,
+  ctaCard: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 18,
+    padding: 16,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 20,
   },
-  actionTextContainer: {
+  ctaCopy: {
     flex: 1,
-    marginRight: 10,
   },
-  actionTitle: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: 'bold',
+  ctaTitle: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '700',
   },
-  actionSubtitle: {
-    color: '#D5DFE9',
-    fontSize: 10,
+  ctaSubtitle: {
+    color: COLORS.white,
+    opacity: 0.85,
+    fontSize: 12,
     marginTop: 2,
   },
-  actionButtonBadge: {
-    backgroundColor: '#2F4257',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#526F8F',
+  ctaButton: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
   },
-  actionBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
+  ctaButtonText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '700',
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
-    marginTop: 4,
+    marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#415A77',
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
   },
-  seeAllText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#778DA9',
+  sectionMeta: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  linkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 20,
+  },
+  statCard: {
+    width: '48.4%',
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  statPill: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  statCount: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  loadingBox: {
+    alignItems: 'center',
+    paddingVertical: 28,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  emptyBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  emptySubtitle: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: 4,
   },
 });
