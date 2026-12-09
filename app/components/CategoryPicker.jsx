@@ -1,37 +1,23 @@
+// Presentation Component: 2x2 Category Selector (Assigned: Richmarie Porras)
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { COLORS, CATEGORIES } from '../theme';
 
-// ==========================================
-// Reusable Component: CategoryPicker (CategorySelector)
-// Course: IT3R10 • Group 1 (Campus Safety Incident Reporter)
-// Assigned Member: Richmarie Porras
-// Requirement: Receives Props (selectedCategory, onSelectCategory)
-// Palette: Slate Blue (#415A77) & Soft Slate (#778DA9)
-// ==========================================
 export default function CategoryPicker({ selectedCategory, onSelectCategory }) {
-  const categories = ['Security', 'Hazard', 'Medical', 'Facility'];
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>INCIDENT CATEGORY</Text>
-      <View style={styles.buttonRow}>
-        {categories.map((category) => {
-          const isSelected = selectedCategory === category;
+    <View style={styles.group}>
+      <Text style={styles.label}>Category</Text>
+      <View style={styles.grid}>
+        {CATEGORIES.map((category) => {
+          const active = selectedCategory === category;
           return (
             <TouchableOpacity
               key={category}
-              style={[
-                styles.categoryButton,
-                isSelected && styles.selectedButton,
-              ]}
-              onPress={() => onSelectCategory && onSelectCategory(category)}
+              style={[styles.button, active && styles.buttonActive]}
+              onPress={() => onSelectCategory(category)}
+              activeOpacity={0.8}
             >
-              <Text
-                style={[
-                  styles.buttonText,
-                  isSelected && styles.selectedText,
-                ]}
-              >
+              <Text style={[styles.buttonText, active && styles.buttonTextActive]}>
                 {category}
               </Text>
             </TouchableOpacity>
@@ -43,41 +29,40 @@ export default function CategoryPicker({ selectedCategory, onSelectCategory }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginVertical: 10,
+  group: {
+    marginBottom: 14,
   },
   label: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#415A77',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.text,
+    marginBottom: 8,
   },
-  buttonRow: {
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  categoryButton: {
-    backgroundColor: '#EFF3F6',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+  button: {
+    width: '48.5%',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D5DFE9',
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
   },
-  selectedButton: {
-    backgroundColor: '#415A77',
-    borderColor: '#415A77',
+  buttonActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   buttonText: {
-    fontSize: 12,
-    color: '#415A77',
+    fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 0.3,
+    color: COLORS.textSecondary,
   },
-  selectedText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
+  buttonTextActive: {
+    color: COLORS.white,
   },
 });
