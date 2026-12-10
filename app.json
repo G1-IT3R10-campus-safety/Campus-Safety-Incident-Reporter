@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Campus Safety Reporter",
+    "slug": "campus-safety-incident-reporter",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#1F4E46"
+    },
+    "android": {
+      "package": "com.it3r10.campussafety",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "backgroundColor": "#1F4E46"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.it3r10.campussafety"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4f87773f-8a94-4f3e-af54-ff68da280e8a"
+      }
+    },
+    "owner": "kirklan"
+  }
+}
