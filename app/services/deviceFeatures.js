@@ -79,7 +79,7 @@ export async function takePhotoEvidence() {
 
     // Fallback for laptop / web preview testing (Launch Image Library)
     const galleryResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.7,
@@ -97,7 +97,7 @@ export async function takePhotoEvidence() {
     // Desktop browser fallback
     try {
       const webFallback = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.7,
