@@ -101,12 +101,6 @@ export default function ReportScreen({ onNavigate, gpsData }) {
         Saved directly to Supabase with your current GPS coordinates.
       </Text>
 
-      {displayError ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{displayError}</Text>
-        </View>
-      ) : null}
-
       <CategoryPicker selectedCategory={category} onSelectCategory={setCategory} />
 
       <View style={styles.group}>
@@ -117,6 +111,7 @@ export default function ReportScreen({ onNavigate, gpsData }) {
           placeholderTextColor={COLORS.textMuted}
           value={title}
           onChangeText={setTitle}
+          maxLength={80}
         />
       </View>
 
@@ -128,6 +123,7 @@ export default function ReportScreen({ onNavigate, gpsData }) {
           placeholderTextColor={COLORS.textMuted}
           value={locationName}
           onChangeText={setLocationName}
+          maxLength={120}
         />
       </View>
 
@@ -141,6 +137,7 @@ export default function ReportScreen({ onNavigate, gpsData }) {
           onChangeText={setDescription}
           multiline
           numberOfLines={4}
+          maxLength={500}
         />
       </View>
 
@@ -160,6 +157,12 @@ export default function ReportScreen({ onNavigate, gpsData }) {
           </TouchableOpacity>
         )}
       </View>
+
+      {displayError ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>{displayError}</Text>
+        </View>
+      ) : null}
 
       <TouchableOpacity
         style={[styles.submitBtn, submitting && styles.disabled]}
