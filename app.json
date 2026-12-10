@@ -27,6 +27,12 @@
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4f87773f-8a94-4f3e-af54-ff68da280e8a"
+      }
+    },
+    "owner": "kirklan"
   }
 }
