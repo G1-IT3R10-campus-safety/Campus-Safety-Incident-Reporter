@@ -30,8 +30,14 @@ export function validateReport(report) {
   if (location.length < 2) {
     return { isValid: false, error: 'Please enter the campus location or zone.' };
   }
+  if (location.length > 120) {
+    return { isValid: false, error: 'Location must not exceed 120 characters.' };
+  }
   if (description.length < 5) {
     return { isValid: false, error: 'Description must be at least 5 characters.' };
+  }
+  if (description.length > 500) {
+    return { isValid: false, error: 'Description must not exceed 500 characters.' };
   }
 
   return { isValid: true, error: null };
