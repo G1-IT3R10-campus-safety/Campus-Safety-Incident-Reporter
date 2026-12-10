@@ -23,19 +23,56 @@ export async function fetchIncidents() {
   return data || [];
 }
 
+function decodeDataUri(dataUri) {
+  const [header, base64Data] = dataUri.split(',');
+  const mimeMatch = header.match(/data:(image\/[a-zA-Z0-9.+-]+);base64/);
+  const contentType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const binary = atob(base64Data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { bytes, contentType };
+}
+
 export async function uploadIncidentPhoto(localUri) {
   if (!localUri) return null;
   assertConfigured();
 
-  const response = await fetch(localUri);
-  const arrayBuffer = await response.arrayBuffer();
-  const ext = localUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
+  let bytes;
+  let contentType = 'image/jpeg';
+
+  if (localUri.startsWith('data:')) {
+    const decoded = decodeDataUri(localUri);
+    bytes = decoded.bytes;
+    contentType = decoded.contentType;
+  } else {
+    const response = await fetch(localUri);
+    if (!response.ok) {
+      throw new Error(`Could not read selected photo (HTTP ${response.status}).`);
+    }
+    const headerType = response.headers.get('content-type');
+    if (headerType && headerType.startsWith('image/')) {
+      contentType = headerType.split(';')[0];
+    }
+    bytes = new Uint8Array(await response.arrayBuffer());
+  }
+
+  if (!bytes || bytes.byteLength === 0) {
+    throw new Error('Selected photo is empty.');
+  }
+
+  const ext = contentType.includes('png')
+    ? 'png'
+    : contentType.includes('webp')
+    ? 'webp'
+    : 'jpg';
   const filePath = `report-${Date.now()}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET)
-    .upload(filePath, arrayBuffer, {
-      contentType: `image/${ext === 'png' ? 'png' : 'jpeg'}`,
+    .upload(filePath, bytes, {
+      contentType,
       upsert: false,
     });
 
